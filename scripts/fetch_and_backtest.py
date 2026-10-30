@@ -16,7 +16,7 @@ if INTERVAL not in INTERVAL_MS:
 STEP_MS = INTERVAL_MS[INTERVAL]
 STEP_HOURS = STEP_MS / 3_600_000
 LIMIT = 5000
-EARLIEST = int(datetime(2025, 12, 31, 23, 59, tzinfo=timezone.utc).timestamp() * 1000)
+EARLIEST = int(datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc).timestamp() * 1000)
 OUT = Path(f"data/hype_usdc_{INTERVAL}.csv")
 
 def iso(ts):
