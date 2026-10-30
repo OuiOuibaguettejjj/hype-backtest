@@ -1,5 +1,5 @@
 import unittest
-from scripts.compare_strategies import net_return, run_backtest, wilder_atr
+from scripts.compare_strategies import net_return, run_backtest, run_segmented_backtest, split_contiguous, wilder_atr
 
 
 def candle(ts, open_, high, low, close):
@@ -38,6 +38,31 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(summary["completed_trades"], 1)
         self.assertAlmostEqual(trades[0]["atr_at_entry"], 2.0)
         self.assertEqual(trades[0]["exit_reason"], "take_profit")
+
+
+    def test_missing_intervals_split_data_without_aborting(self):
+        rows = [
+            candle(0, 100, 100, 99, 100),
+            candle(60_000, 98, 99, 96.9, 97),
+            candle(180_000, 98, 99, 97.5, 98),
+            candle(240_000, 98, 100, 98, 99),
+        ]
+        segments, gaps = split_contiguous(rows, "1m")
+        self.assertEqual([len(segment) for segment in segments], [2, 2])
+        self.assertEqual(len(gaps), 1)
+        self.assertEqual(gaps[0]["missing_intervals_estimate"], 1)
+
+    def test_position_is_censored_at_gap_and_not_carried_forward(self):
+        rows = [
+            candle(0, 100, 100, 99, 100),
+            candle(60_000, 98, 99, 96.9, 97),
+            candle(180_000, 98, 99, 97.5, 98),
+            candle(240_000, 98, 100, 98, 99),
+        ]
+        summary, trades = run_segmented_backtest(rows, "1m", "fixed_3pct", 0, 0)
+                self.assertEqual(summary["gap_censored_positions_count"], 1)
+        self.assertEqual(len(trades), 0)
+        self.assertEqual(summary["gap_censored_positions"][0]["censor_reason"], "data_gap")
 
 
 if __name__ == "__main__":
