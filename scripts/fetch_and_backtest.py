@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch HYPE spot 15m candles from Vike and run a conservative +/-3% backtest."""
+"""Fetch HYPE spot candles at a selectable interval and run a conservative +/-3% backtest."""
 from __future__ import annotations
 import csv, json, os, sys, time
 from datetime import datetime, timezone
@@ -9,11 +9,15 @@ import requests
 BASE = "https://data.vike.io"
 SYMBOL = "HYPE"
 MARKET = "spot"
-INTERVAL = "15m"
-STEP_MS = 15 * 60 * 1000
+INTERVAL = os.getenv("INTERVAL", "15m").strip()
+INTERVAL_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000}
+if INTERVAL not in INTERVAL_MS:
+    raise ValueError(f"Unsupported INTERVAL={INTERVAL!r}; choose 1m, 5m or 15m")
+STEP_MS = INTERVAL_MS[INTERVAL]
+STEP_HOURS = STEP_MS / 3_600_000
 LIMIT = 5000
-EARLIEST = int(datetime(2025, 12, 31, 23, 45, tzinfo=timezone.utc).timestamp() * 1000)
-OUT = Path("data/hype_usdc_15m.csv")
+EARLIEST = int(datetime(2025, 12, 31, 23, 59, tzinfo=timezone.utc).timestamp() * 1000)
+OUT = Path(f"data/hype_usdc_{INTERVAL}.csv")
 
 def iso(ts):
     return datetime.fromtimestamp(ts / 1000, tz=timezone.utc).isoformat()
@@ -123,7 +127,7 @@ def backtest(rows, gaps):
                     "entry_time_utc": iso(entry["ts"]), "exit_time_utc": iso(c["ts"]),
                     "entry_price": entry["price"], "exit_price": exit_price,
                     "holding_candles": i - entry["index"],
-                    "holding_hours": (i - entry["index"]) * 0.25,
+                    "holding_hours": (i - entry["index"]) * STEP_HOURS,
                     "gross_return_pct": gross_return * 100,
                     "net_return_pct": net_return * 100,
                     "entry_hwm": entry["hwm"],
@@ -148,10 +152,10 @@ def backtest(rows, gaps):
         "open_position": None if entry is None else {
             "entry_time_utc": iso(entry["ts"]), "entry_price": entry["price"],
             "last_close": rows[-1]["close"], "unrealized_return_pct": (rows[-1]["close"]/entry["price"]-1)*100,
-            "holding_hours": (len(rows)-1-entry["index"])*0.25
+            "holding_hours": (len(rows)-1-entry["index"])*STEP_HOURS
         },
         "ambiguous_entry_candles": ambiguous,
-        "execution_note": "OHLCV cannot establish intrabar sequence; entries are at threshold and same-candle take-profit is disallowed. Returns exclude costs unless configured above."
+        "execution_note": "OHLCV cannot establish intrabar sequence; entries are at threshold and same-candle take-profit is disallowed. Fee and slippage assumptions are applied on both sides."
     }
     Path("results").mkdir(exist_ok=True)
     Path("results/summary.json").write_text(json.dumps(summary, indent=2))
