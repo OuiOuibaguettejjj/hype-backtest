@@ -1,0 +1,71 @@
+name: HYPE multi-timeframe strategy comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      interval:
+        description: "Fetch one timeframe or all three for comparison"
+        type: choice
+        required: true
+        default: "all"
+        options:
+          - "all"
+          - "1m"
+          - "5m"
+          - "15m"
+      fee_rate:
+        description: "Hyperliquid spot taker fee per side (0.000665 = 0.0665%)"
+        required: true
+        default: "0.000665"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Validate research code
+        run: python -m unittest discover -s tests -v
+      - name: Fetch candle history
+        env:
+          VIKE_API_KEY: ${{ secrets.VIKE_API_KEY }}
+          SELECTED_INTERVAL: ${{ inputs.interval }}
+          FEE_RATE: ${{ inputs.fee_rate }}
+          SLIPPAGE_BPS: "0"
+          DROP_PCT: "0.03"
+          TAKE_PCT: "0.03"
+        run: |
+          set -euo pipefail
+          if [ "$SELECTED_INTERVAL" = "all" ]; then
+            for interval in 1m 5m 15m; do
+              echo "Fetching $interval"
+              INTERVAL="$interval" python scripts/fetch_and_backtest.py
+            done
+          else
+            INTERVAL="$SELECTED_INTERVAL" python scripts/fetch_and_backtest.py
+          fi
+      - name: Compare strategies across timeframes
+        if: ${{ inputs.interval == 'all' }}
+        env:
+          FEE_RATE: ${{ inputs.fee_rate }}
+        run: python scripts/compare_strategies.py
+      - name: Upload research outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hype-strategy-research-${{ inputs.interval }}
+          path: |
+            data/
+            results/
+          if-no-files-found: warn
+          retention-days: 30

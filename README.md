@@ -1,44 +1,51 @@
 # HYPE spot backtest
 
-Isolated research repository for the HYPE spot 15-minute pullback strategy.
+Isolated research repository for HYPE spot pullback strategies on Hyperliquid.
 
 ## Data source
 
 Vike Data REST API:
 - `GET https://data.vike.io/v1/hyperliquid/ohlcv`
-- `symbol=HYPE&market=spot&interval=15m`
+- `symbol=HYPE&market=spot&interval=1m|5m|15m`
 - Auth header: `X-API-KEY`
-- Maximum 5,000 candles per page. Pagination resumes one interval after the last returned candle.
+- Maximum 5,000 candles per page; pagination resumes one interval after the last returned candle.
 
-The API documents time-bar history from 2025-12-31. Actual HYPE spot coverage must be checked from the downloaded file; the script reports the first and last timestamps and any gaps.
+The fetch script starts at 2026-01-01 UTC and reports actual first/last timestamps and missing intervals. Never assume the requested range is complete: inspect the workflow output and gap checks.
 
 ## Setup
 
 1. In GitHub, open **Settings → Secrets and variables → Actions**.
 2. Create repository secret **VIKE_API_KEY** with your Vike API key. Never commit the key or paste it into chat.
-3. Open **Actions → HYPE 15m data + backtest → Run workflow**.
-4. Download the `hype-backtest-results` artifact from the completed run.
+3. Open **Actions → HYPE multi-timeframe strategy comparison → Run workflow**.
+4. Select `all` to fetch 1m, 5m and 15m data and run the strategy comparison.
+5. Download the `hype-strategy-research-all` artifact.
 
-The workflow is manual only; it does not run on every push.
+The workflow is manual only and does not run on every push. The separate `HYPE spot data + backtest` workflow remains available for a single-timeframe baseline run.
 
-## Strategy implemented
+## Strategies compared
 
-- One spot position at a time; no leverage.
-- While flat, maintain a rolling high-water mark from completed candle highs.
-- Enter when a candle low reaches 3% below that high-water mark, at the threshold price.
-- Exit when a later candle high reaches 3% above the actual entry price, at the threshold price.
-- If entry and take-profit thresholds are both touched in the same candle, do not assume an intrabar order: keep the position open and flag the ambiguous candle.
-- After a sale, restart the high-water mark at the exit price.
-- Capital is reused after each completed sale (compounding is reflected in the equity multiple).
+All variants use one spot position at a time and enter 3% below the rolling high-water mark. After an exit, the high-water mark restarts at the exit price.
 
-The OHLC data cannot reveal the exact order of trades inside a candle. The same-candle rule is deliberately conservative.
+- `fixed_3pct`: exit at +3% from entry; no stop-loss or protection.
+- `atr_no_protection`: Wilder ATR stop at -4 × ATR and take-profit at +2.5 × ATR.
+- `atr_breakeven`: same ATR stop and target; after price reaches +2 × ATR, move the stop to entry from the next candle.
 
-## Costs
+ATR lookback duration is held constant at 12 hours: 720 candles on 1m, 144 on 5m and 48 on 15m. ATR is calculated from the previous completed candle and frozen at entry to avoid look-ahead.
 
-The script reports gross performance and net performance using the fee and slippage settings passed to it. Defaults are **0** because your actual Hyperliquid spot fee tier and execution slippage have not been supplied. Set `FEE_RATE` (decimal per side, e.g. `0.001` = 0.10%) and `SLIPPAGE_BPS` (basis points per side) in the workflow inputs before treating net results as realistic.
+## Common comparison assumptions
+
+- Spot HYPE/USDC; no leverage.
+- Fixed $100 notional per trade; no compounding.
+- Taker fee default: 0.0665% per side; configurable in the workflow.
+- Slippage sensitivity: 0, 0.5, 1, 2 and 5 basis points per side. These are scenarios, not measured execution costs.
+- Entry is modeled at the trigger threshold. OHLCV cannot prove intrabar event order: exits are disallowed on the entry candle, and on later candles a stop takes priority when stop and target are both touched.
+- Drawdown is reported in dollars on the cumulative fixed-notional PnL curve, including open-position mark-to-market. It is not a percentage return on a declared funded account.
+
+These are historical simulations, not live execution results. OHLCV candles do not establish actual fills, spread, order-book depth or market impact. Compare all timeframes on the same downloaded date window and inspect ambiguity counts before drawing conclusions.
 
 ## Outputs
 
-- `data/hype_usdc_15m.csv`: raw candle data (timestamps are UTC).
-- `results/trades.csv`: completed trades.
-- `results/summary.json`: metrics and data-quality checks.
+- `data/hype_usdc_1m.csv`, `data/hype_usdc_5m.csv`, `data/hype_usdc_15m.csv`: raw UTC candles.
+- `results/comparison/summary.json`: metrics for each strategy, timeframe and slippage scenario.
+- `results/comparison/trades_*.csv`: completed trade details for each combination.
+- `results/summary.json` and `results/trades.csv`: output of the legacy single-timeframe ±3% backtest.
