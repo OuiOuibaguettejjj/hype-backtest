@@ -1,0 +1,48 @@
+name: HYPE 15m data + backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      fee_rate:
+        description: "Trading fee per side as decimal (0.001 = 0.10%); leave 0 until your fee tier is confirmed"
+        required: false
+        default: "0"
+      slippage_bps:
+        description: "Slippage per side in basis points; leave 0 until estimated"
+        required: false
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Fetch candles and run backtest
+        env:
+          VIKE_API_KEY: ${{ secrets.VIKE_API_KEY }}
+          FEE_RATE: ${{ inputs.fee_rate }}
+          SLIPPAGE_BPS: ${{ inputs.slippage_bps }}
+          DROP_PCT: "0.03"
+          TAKE_PCT: "0.03"
+        run: python scripts/fetch_and_backtest.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hype-backtest-results
+          path: |
+            data/
+            results/
+          if-no-files-found: warn
+          retention-days: 30
