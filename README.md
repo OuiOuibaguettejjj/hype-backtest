@@ -10,7 +10,7 @@ Vike Data REST API:
 - Auth header: `X-API-KEY`
 - Maximum 5,000 candles per page; pagination resumes one interval after the last returned candle.
 
-The fetch script starts at 2026-01-01 UTC and reports actual first/last timestamps and missing intervals. Never assume the requested range is complete: inspect the workflow output and gap checks.
+The fetch script starts at 2026-01-01 UTC and reports actual first/last timestamps and missing intervals. Missing or irregular intervals do not abort the comparison: each gap splits the data into independent contiguous simulation segments. The high-water mark and ATR history restart after a gap; positions still open at a gap are marked at the last observed close, reported separately as gap-censored, and excluded from realized trade statistics. Missing candles are never interpolated. Reports include gap count, estimated missing-candle count, maximum gap duration and gap timestamps.
 
 ## Setup
 
