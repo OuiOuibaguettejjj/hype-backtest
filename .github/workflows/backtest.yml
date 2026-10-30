@@ -1,15 +1,24 @@
-name: HYPE 15m data + backtest
+name: HYPE spot data + backtest
 
 on:
   workflow_dispatch:
     inputs:
+      interval:
+        description: "Candle interval"
+        type: choice
+        required: true
+        default: "5m"
+        options:
+          - "1m"
+          - "5m"
+          - "15m"
       fee_rate:
-        description: "Trading fee per side as decimal (0.001 = 0.10%); leave 0 until your fee tier is confirmed"
-        required: false
-        default: "0"
+        description: "Hyperliquid spot taker fee per side (0.000665 = 0.0665%)"
+        required: true
+        default: "0.000665"
       slippage_bps:
-        description: "Slippage per side in basis points; leave 0 until estimated"
-        required: false
+        description: "Estimated slippage per side in basis points (0 = no slippage baseline)"
+        required: true
         default: "0"
 
 permissions:
@@ -18,7 +27,7 @@ permissions:
 jobs:
   fetch-and-backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +40,7 @@ jobs:
       - name: Fetch candles and run backtest
         env:
           VIKE_API_KEY: ${{ secrets.VIKE_API_KEY }}
+          INTERVAL: ${{ inputs.interval }}
           FEE_RATE: ${{ inputs.fee_rate }}
           SLIPPAGE_BPS: ${{ inputs.slippage_bps }}
           DROP_PCT: "0.03"
@@ -40,7 +50,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: hype-backtest-results
+          name: hype-backtest-results-${{ inputs.interval }}
           path: |
             data/
             results/
