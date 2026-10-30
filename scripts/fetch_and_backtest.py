@@ -96,15 +96,19 @@ def backtest(rows, gaps):
     ambiguous = []
     equity_gross = 1.0
     equity_net = 1.0
-    for i, c in enumerate(rows):
+    # The first candle seeds the high-water mark. For each later flat candle,
+    # test its low against the high-water mark from prior candles BEFORE
+    # incorporating that candle's high; this avoids assuming high-before-low.
+    for i, c in enumerate(rows[1:], start=1):
         if entry is None:
-            hwm = max(hwm, c["high"])
             trigger = hwm * (1 - drop)
             if c["low"] <= trigger:
                 entry = {"index": i, "ts": c["ts"], "price": trigger, "hwm": hwm}
                 # Intrabar order of high and low is unknown; never exit on entry candle.
                 if c["high"] >= trigger * (1 + take):
                     ambiguous.append({"ts": c["ts"], "reason": "entry and target both touched in same candle"})
+            else:
+                hwm = max(hwm, c["high"])
         else:
             target = entry["price"] * (1 + take)
             if c["high"] >= target:
