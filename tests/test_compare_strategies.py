@@ -60,7 +60,7 @@ class BacktestTests(unittest.TestCase):
             candle(240_000, 98, 100, 98, 99),
         ]
         summary, trades = run_segmented_backtest(rows, "1m", "fixed_3pct", 0, 0)
-                self.assertEqual(summary["gap_censored_positions_count"], 1)
+        self.assertEqual(summary["gap_censored_positions_count"], 1)
         self.assertEqual(len(trades), 0)
         self.assertEqual(summary["gap_censored_positions"][0]["censor_reason"], "data_gap")
 
