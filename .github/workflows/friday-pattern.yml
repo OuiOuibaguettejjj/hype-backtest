@@ -28,12 +28,12 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Fetch HYPE spot 1m candles
         env:
-          VIKE_API_KEY: \${{ secrets.VIKE_API_KEY }}
+          VIKE_API_KEY: ${{ secrets.VIKE_API_KEY }}
           INTERVAL: "1m"
         run: python -c "import sys; sys.path.insert(0, 'scripts'); from fetch_and_backtest import fetch; fetch()"
       - name: Analyze Friday close window
         env:
-          FEE_RATE: \${{ inputs.fee_rate }}
+          FEE_RATE: ${{ inputs.fee_rate }}
         run: python scripts/analyze_friday_window.py
       - name: Upload Friday research outputs
         if: always()
