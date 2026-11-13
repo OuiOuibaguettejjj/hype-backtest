@@ -1,0 +1,47 @@
+name: HYPE Friday close-window research
+
+on:
+  workflow_dispatch:
+    inputs:
+      fee_rate:
+        description: "Spot taker fee per side (0.000665 = 0.0665%)"
+        required: true
+        default: "0.000665"
+
+permissions:
+  contents: read
+
+jobs:
+  friday-window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install fetch dependency
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Fetch HYPE spot 1m candles
+        env:
+          VIKE_API_KEY: \${{ secrets.VIKE_API_KEY }}
+          INTERVAL: "1m"
+        run: python -c "import sys; sys.path.insert(0, 'scripts'); from fetch_and_backtest import fetch; fetch()"
+      - name: Analyze Friday close window
+        env:
+          FEE_RATE: \${{ inputs.fee_rate }}
+        run: python scripts/analyze_friday_window.py
+      - name: Upload Friday research outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hype-friday-window-research
+          path: |
+            data/hype_usdc_1m.csv
+            results/friday-window/
+          if-no-files-found: warn
+          retention-days: 30
