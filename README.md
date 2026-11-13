@@ -53,8 +53,8 @@ These are historical simulations, not live execution results. OHLCV candles do n
 
 ## Friday close-window research
 
-The separate **HYPE Friday close-window research** workflow measures spot HYPE returns after Friday 16:00 in \`America/New_York\` (the US cash-equity market close). It uses the 1-minute candles and automatically handles US daylight-saving-time changes.
+The separate **HYPE Friday close-window research** workflow measures spot HYPE returns after Friday 16:00 in `America/New_York` (the US cash-equity market close). It uses the 1-minute candles and automatically handles US daylight-saving-time changes.
 
 The entry reference is the close of the 15:59 New York minute. Returns are measured at 1h, 2h, 3h and 6h; each horizon is included only when every required minute candle is present. The report also includes maximum favorable/adverse excursions, win-rate intervals, and theoretical round-trip net returns under 0, 0.5, 1, 2 and 5 bps of slippage per side, using the configured fee.
 
-Run **Actions → HYPE Friday close-window research → Run workflow**. The output artifact contains \`results/friday-window/summary.json\`, \`results/friday-window/friday_observations.csv\`, and the refreshed 1-minute source candles. The analysis is descriptive research, not a live trading signal; OHLCV cannot establish executable fills, spread, depth or market impact.
+Run **Actions → HYPE Friday close-window research → Run workflow**. The output artifact contains `results/friday-window/summary.json`, `results/friday-window/friday_observations.csv`, and the refreshed 1-minute source candles. The analysis is descriptive research, not a live trading signal; OHLCV cannot establish executable fills, spread, depth or market impact.
